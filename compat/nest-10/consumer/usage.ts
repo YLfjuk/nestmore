@@ -38,6 +38,15 @@ const dbConfig = registerAs(
 	})),
 );
 
+type DbConfig = TokenValue<typeof dbConfig>;
+
+interface DbOptions {
+	readonly host: string;
+	readonly port: number;
+}
+
+const DB_OPTIONS = token<DbOptions>()("DB_OPTIONS");
+
 type AppConfigShape = ConfigShape<{ db: typeof dbConfig }>;
 
 const AppConfig = token<TypedConfigService<AppConfigShape>>()(ConfigService);
@@ -47,10 +56,17 @@ class UsersRepository {
 	constructor(@Inject(DB) readonly db: TokenValue<typeof DB>) {}
 }
 
+@Injectable()
+class DbHealth {
+	constructor(@Inject(dbConfig.KEY) readonly config: DbConfig) {}
+}
+
 @Module({
 	imports: [ConfigModule.forRoot({ load: [dbConfig] })],
 	providers: [
 		UsersRepository,
+		DbHealth,
+		provide(DB_OPTIONS, { useExisting: dbConfig }),
 		provide(DB_URL, { useValue: "postgres://localhost" }),
 		provide(Logger, { useClass: ConsoleLogger }),
 		provide(PRIMARY_DB, { useExisting: DB }),

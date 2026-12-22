@@ -90,6 +90,7 @@ const dbSchema: StandardSchemaV1<
 };
 
 const DB = token<Database>()("DB");
+const DB_OPTIONS = token<{ readonly host: string; readonly port: number }>()("DB_OPTIONS");
 const DB_URL = token<string>()("DB_URL");
 const PRIMARY_DB = token<Database>()(Symbol("PRIMARY_DB"));
 const MISSING = token<number>()("MISSING");
@@ -186,6 +187,33 @@ export const defineCompatSuite = (modules: CompatModules) => {
 			expect(context.get(DB_URL)).toBe("postgres://localhost:5432");
 			expect(context.get(PORT)).toBe(5432);
 			expect(context.get(REPLICAS)).toBe(3);
+			await context.close();
+		});
+
+		it("resolves a namespace by its key and through a typed token", async () => {
+			const dbConfig = loadDbConfig("5432");
+			const context = await createContext({
+				imports: [
+					ConfigModule.forRoot({ isGlobal: true, ignoreEnvFile: true, load: [dbConfig] }),
+				],
+				providers: [provide(DB_OPTIONS, { useExisting: dbConfig })],
+			});
+
+			expect(context.get(dbConfig.KEY)).toEqual({ host: "localhost", port: 5432 });
+			expect(context.get(DB_OPTIONS)).toBe(context.get(dbConfig.KEY));
+			await context.close();
+		});
+
+		it("replaces a namespace's value", async () => {
+			const dbConfig = loadDbConfig("5432");
+			const context = await createContext({
+				providers: [
+					provide(dbConfig, { useValue: { host: "test", port: 1 } }),
+					provide(DB_URL, { inject: [dbConfig], useFactory: ({ host }) => host }),
+				],
+			});
+
+			expect(context.get(DB_URL)).toBe("test");
 			await context.close();
 		});
 
