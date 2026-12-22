@@ -24,6 +24,10 @@ NestJS already understands, and it imports NestJS types only. The consumer's
 own copy of NestJS does all resolution, so nestmore works across NestJS majors
 and module formats without loading a second copy.
 
+**One entry point per area.** The root entry point holds the token and provider
+helpers. Other areas get their own subpath, such as `nestmore/config`, so an
+import loads only the code and dependencies of the area it names.
+
 **Native usage stays compatible.** Typed tokens and `provide` results work
 anywhere NestJS accepts a token or a provider. Type checks come only from
 nestmore's helpers. nestmore does not augment NestJS's own types.

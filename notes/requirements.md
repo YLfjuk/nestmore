@@ -1,8 +1,9 @@
 # nestmore requirements
 
-nestmore adds compile-time checks to NestJS dependency injection without
-changing how NestJS resolves providers at runtime. The
-[decisions](decisions.md) record why the requirements take this shape.
+nestmore is a set of helpers for NestJS. The first ones add compile-time checks
+to dependency injection and config, without changing how NestJS resolves
+providers at runtime. The [decisions](decisions.md) record why the requirements
+take this shape.
 
 ## Typed tokens
 
@@ -36,6 +37,7 @@ changing how NestJS resolves providers at runtime. The
 ## Compatibility
 
 - NestJS 10, 11, and 12, with `@nestjs/config` 3, 4, and 12.
+- Node.js 22 or later.
 - ESM and CommonJS consumers.
 - Code written without nestmore keeps working unchanged next to code that uses
   it.
