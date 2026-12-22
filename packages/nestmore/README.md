@@ -73,9 +73,8 @@ A plain string or symbol that was not given a type provides `unknown`.
 
 ## Constructor injection
 
-TypeScript gives parameter decorators no type information, so nestmore cannot
-check `@Inject` parameters. `TokenValue` keeps the declared type tied to the
-token:
+NestJS does not check the declared type of an `@Inject` parameter. `TokenValue`
+keeps that type tied to the token:
 
 ```ts
 import type { TokenValue } from "nestmore";
@@ -144,8 +143,21 @@ provide(DB, {
 });
 ```
 
-List `dbConfig` itself there, not `dbConfig.KEY`. `registerAs` types the key as a
-plain string, so on its own it provides `unknown`.
+The key of a `validated` namespace carries the same type, so it works in
+`inject` too. Export it as a constant to keep the name `dbConfig` free for
+parameters:
+
+```ts
+export const DB_CONFIG = dbConfig.KEY;
+
+provide(DB, {
+	inject: [DB_CONFIG],
+	useFactory: (dbConfig) => connect(`postgres://${dbConfig.host}:${dbConfig.port}`),
+});
+```
+
+Without `validated`, `registerAs` types the key as a plain string, which
+provides `unknown`. List the namespace itself instead.
 
 The type can also start from a token. Declare the token first, then point it at
 the namespace. A namespace whose value does not fit the token is a type error:

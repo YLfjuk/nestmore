@@ -1,7 +1,7 @@
 import { describe, expect, expectTypeOf, it } from "vite-plus/test";
 import { z } from "zod";
 
-import { type TokenValue } from "nestmore";
+import { provide, token, type TokenValue } from "nestmore";
 import {
 	type ConfigPath,
 	type ConfigPathValue,
@@ -17,8 +17,11 @@ const schema = z.object({
 	pool: z.object({ max: z.number().optional() }).optional(),
 });
 
-// The parts of a `registerAs` result that nestmore reads.
-const namespace = <T>(key: string, factory: () => Promise<T>) =>
+// Like `registerAs`, adds the parts nestmore reads and keeps the factory's type.
+const namespace = <F extends () => unknown>(
+	key: string,
+	factory: F,
+): F & { KEY: string; asProvider: () => object } =>
 	Object.assign(factory, { KEY: `CONFIGURATION(${key})`, asProvider: () => ({}) });
 
 describe("validated", () => {
@@ -50,6 +53,17 @@ declare const config: TypedConfigService<AppConfig>;
 describe("config types", () => {
 	it("reads a namespace's validated value", () => {
 		expectTypeOf<TokenValue<typeof dbConfig>>().toEqualTypeOf<z.output<typeof schema>>();
+	});
+
+	it("carries the value type on the namespace's key", () => {
+		const DB_CONFIG = dbConfig.KEY;
+		expectTypeOf<TokenValue<typeof DB_CONFIG>>().toEqualTypeOf<z.output<typeof schema>>();
+		expectTypeOf(DB_CONFIG).toExtend<string>();
+
+		const PORT = token<number>()("PORT");
+		expect(
+			provide(PORT, { inject: [DB_CONFIG], useFactory: ({ port }) => port }),
+		).toMatchObject({ inject: ["CONFIGURATION(db)"] });
 	});
 
 	it("lists the dot paths of the config", () => {

@@ -55,7 +55,11 @@ of it.
 **Namespaces are used directly.** `provide` accepts a `registerAs` result in an
 `inject` list, as `useExisting`, and as the provided token, and passes its `KEY`
 to NestJS. It recognizes the result by its `KEY` and `asProvider` properties.
-`registerAs` types `KEY` as a plain string, so the namespace itself carries the
+
+**A validated namespace has a typed `KEY`.** `registerAs` types `KEY` as a plain
+string, but it adds `KEY` to the factory it receives and keeps the factory's type.
+`validated` returns a factory with an optional, typed `KEY`, so the namespace's
+key has both types. Without `validated`, only the namespace itself carries the
 type.
 
 **The type can start from the namespace or from a token.** `TokenValue` reads a
@@ -98,10 +102,9 @@ README examples with the compiler options of the NestJS 10 template.
 
 ## Limitations
 
-**Constructor parameters are not checked.** TypeScript passes no type
-information to parameter decorators, so `@Inject(TOKEN)` cannot check the
-parameter's declared type. The `TokenValue` type keeps the declared type in
-sync with the token, but it does not prevent a wrong annotation.
+**Constructor parameters are not checked.** NestJS's `@Inject(TOKEN)` does not
+check the parameter's declared type. The `TokenValue` type keeps the declared
+type in sync with the token, but it does not prevent a wrong annotation.
 
 **Environment variables need an assertion in `load`.** The function passed to
 `validated` returns the schema's input type, and `process.env` values may be
