@@ -8,13 +8,11 @@
 		},
 		"typecheck": {
 			"inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/tsconfig.base.json"],
-			"outputs": [],
-			"dependsOn": ["^build"]
+			"outputs": []
 		},
 		"test": {
 			"inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/tsconfig.base.json"],
-			"outputs": [],
-			"dependsOn": ["^build"]
+			"outputs": []
 		}
 	}
 }
