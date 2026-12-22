@@ -122,8 +122,7 @@ DbModule.forRootAsync(
 
 Use `provide` for a provider with a token of your own, and `factory` when the
 module you configure owns the token. To set another option of the method, spread
-the result: `{ isGlobal: true, ...factory({ ... }) }`. A literal in the factory's
-result, such as `driver`, then needs `as const`.
+the result: `{ isGlobal: true, ...factory({ ... }) }`.
 
 ## Config
 
