@@ -6,6 +6,7 @@ import type * as Vitest from "vite-plus/test";
 
 import type * as nestmore from "nestmore";
 import type * as nestmoreConfig from "nestmore/config";
+import type * as nestmoreHttp from "nestmore/http";
 
 type Key = string | symbol | (abstract new (...args: never) => unknown);
 
@@ -20,6 +21,12 @@ interface ApplicationContext {
 	close(): Promise<void>;
 }
 
+interface HttpApplication {
+	listen(port: number): Promise<unknown>;
+	getUrl(): Promise<string>;
+	close(): Promise<void>;
+}
+
 type ModuleImport = NonNullable<nestmore.AsyncFactoryOptions<unknown, []>["imports"]>[number];
 
 type ConfigFactory = () => Promise<Record<string, unknown>>;
@@ -28,13 +35,20 @@ type ConfigFactory = () => Promise<Record<string, unknown>>;
 export interface CompatModules {
 	readonly nestmore: object;
 	readonly nestmoreConfig: object;
+	readonly nestmoreHttp: object;
 	readonly vitest: Pick<typeof Vitest, "describe" | "expect" | "it">;
 	readonly NestFactory: {
 		createApplicationContext(
 			module: never,
 			options: { readonly logger: false; readonly abortOnError: false },
 		): Promise<ApplicationContext>;
+		create(
+			module: never,
+			options: { readonly logger: false; readonly abortOnError: false },
+		): Promise<HttpApplication>;
 	};
+	Controller(path: string): ClassDecorator;
+	Post(path: string): MethodDecorator;
 	readonly ConfigurableModuleBuilder: new () => {
 		build(): {
 			readonly ConfigurableModuleClass: { registerAsync(options: object): object };
@@ -107,6 +121,17 @@ const dbSchema: StandardSchemaV1<
 	},
 };
 
+const numberSchema: StandardSchemaV1<string, number> = {
+	"~standard": {
+		version: 1,
+		vendor: "compat",
+		validate: (value) =>
+			Number.isNaN(Number(value))
+				? { issues: [{ message: "Expected a number" }] }
+				: { value: Number(value) },
+	},
+};
+
 const keys = (module: object) => new Set(Object.keys(module));
 
 export const defineCompatSuite = (modules: CompatModules) => {
@@ -118,6 +143,8 @@ export const defineCompatSuite = (modules: CompatModules) => {
 	const { factory, InjectToken, optional, provide, token } = modules.nestmore as typeof nestmore;
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion
 	const { ConfigValidationError, validated } = modules.nestmoreConfig as typeof nestmoreConfig;
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion
+	const { ValidBody, ValidParam, ValidQuery } = modules.nestmoreHttp as typeof nestmoreHttp;
 
 	const DB = token<Database>()("DB");
 	const DB_OPTIONS = token<{ readonly host: string; readonly port: number }>()("DB_OPTIONS");
@@ -231,6 +258,68 @@ export const defineCompatSuite = (modules: CompatModules) => {
 		});
 	});
 
+	describe("validated route parameters", () => {
+		@modules.Controller("databases")
+		class DatabasesController {
+			@modules.Post(":replicas")
+			create(
+				@ValidParam("replicas", numberSchema) replicas: number,
+				@ValidBody(dbSchema) {
+					host,
+					port,
+				}: { readonly host: string; readonly port: number },
+				@ValidQuery("timeout", numberSchema) timeout: number,
+			) {
+				return { host, port, replicas, timeout };
+			}
+		}
+
+		const post = async (path: string, body: object) => {
+			const app = await NestFactory.create(
+				// oxlint-disable-next-line typescript/no-unsafe-type-assertion
+				{ module: AppModule, controllers: [DatabasesController] } as never,
+				{ logger: false, abortOnError: false },
+			);
+			await app.listen(0);
+			try {
+				const response = await fetch(new URL(path, await app.getUrl()), {
+					method: "POST",
+					headers: { "content-type": "application/json" },
+					body: JSON.stringify(body),
+				});
+
+				return { status: response.status, body: await response.json() };
+			} finally {
+				await app.close();
+			}
+		};
+
+		it("passes the schema output to the handler", async () => {
+			await expect(
+				post("databases/2?timeout=30", { host: "localhost", port: "5432" }),
+			).resolves.toEqual({
+				status: 201,
+				body: { host: "localhost", port: 5432, replicas: 2, timeout: 30 },
+			});
+		});
+
+		it("answers an invalid value with the issues", async () => {
+			await expect(
+				post("databases/2?timeout=30", { host: "localhost", port: "none" }),
+			).resolves.toEqual({
+				status: 400,
+				body: {
+					statusCode: 400,
+					error: "Bad Request",
+					message: ["port: Expected a host and an integer port"],
+				},
+			});
+			await expect(
+				post("databases/two?timeout=30", { host: "localhost", port: "5432" }),
+			).resolves.toMatchObject({ status: 400, body: { message: ["Expected a number"] } });
+		});
+	});
+
 	describe("config", () => {
 		it("injects a validated namespace and types ConfigService by path", async () => {
 			const dbConfig = loadDbConfig("5432");
@@ -319,6 +408,9 @@ export const defineCompatSuite = (modules: CompatModules) => {
 			expect(keys(modules.requireCommonJs("nestmore"))).toEqual(keys(modules.nestmore));
 			expect(keys(modules.requireCommonJs("nestmore/config"))).toEqual(
 				keys(modules.nestmoreConfig),
+			);
+			expect(keys(modules.requireCommonJs("nestmore/http"))).toEqual(
+				keys(modules.nestmoreHttp),
 			);
 		});
 	});
