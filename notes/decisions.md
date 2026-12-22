@@ -93,6 +93,13 @@ mode. The build generates the entries from the package's entry points.
 accepts only string namespaces. Version 4 and later also accept symbols. The
 package README tells NestJS 10 users to use strings.
 
+**Compat packages.** `compat/nest-10`, `compat/nest-11`, and `compat/nest-12` run
+the shared suite in `compat/suite` against each NestJS version. Each one marks
+nestmore as an injected dependency, so its peer dependency on
+`@nestjs/common` resolves to that package's version. `compat/nest-10` also
+typechecks with TypeScript 5.0, the oldest supported version, and checks the
+README examples with the compiler options of the NestJS 10 template.
+
 ## Limitations
 
 **Constructor parameters are not checked.** NestJS's `@Inject(TOKEN)` does not
