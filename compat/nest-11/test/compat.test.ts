@@ -5,6 +5,8 @@ import { createRequire } from "node:module";
 import {
 	type ConfigurableModuleAsyncOptions,
 	ConfigurableModuleBuilder,
+	Controller,
+	Post,
 	type Provider,
 } from "@nestjs/common";
 import { ConfigModule, ConfigService, registerAs } from "@nestjs/config";
@@ -14,12 +16,16 @@ import { describe, expect, expectTypeOf, it } from "vite-plus/test";
 import { defineCompatSuite } from "@nestmore/compat-suite";
 import * as nestmore from "nestmore";
 import * as nestmoreConfig from "nestmore/config";
+import * as nestmoreHttp from "nestmore/http";
 
 defineCompatSuite({
 	nestmore,
 	nestmoreConfig,
+	nestmoreHttp,
 	vitest: { describe, expect, it },
 	NestFactory,
+	Controller,
+	Post,
 	ConfigurableModuleBuilder,
 	ConfigModule,
 	ConfigService,
