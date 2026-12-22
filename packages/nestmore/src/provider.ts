@@ -13,6 +13,7 @@ import {
 	type TokenValue,
 	type TokenValues,
 	toFactoryDependency,
+	type ValueBrand,
 } from "./token.ts";
 
 /** Options shared by factory and class providers. */
@@ -38,10 +39,37 @@ export interface ClassSpec<T> extends ProviderScope {
 	readonly useClass: Type<T>;
 }
 
-/** The options of a provider that reuses the value of another token. */
-export interface ExistingSpec<E extends InjectionToken> {
-	readonly useExisting: E;
+/** The options of a provider for a token of type `T` that reuses the value of the token `E`. */
+export interface ExistingSpec<T, E extends InjectionToken> {
+	readonly useExisting: E & (TokenValue<E> extends T ? unknown : ValueBrand<T>);
 }
+
+type SpecKey =
+	| "useFactory"
+	| "useValue"
+	| "useClass"
+	| "useExisting"
+	| "inject"
+	| keyof ProviderScope;
+
+/** Forbids the options of the other kinds of provider. */
+type Only<S> = S & { readonly [P in Exclude<SpecKey, keyof S>]?: never };
+
+/** The options of any provider for a token whose value type is `T`. */
+export type ProviderSpec<
+	T,
+	I extends ReadonlyArray<Dependency>,
+	E extends InjectionToken = InjectionToken,
+> = Only<FactorySpec<T, I>> | Only<ValueSpec<T>> | Only<ClassSpec<T>> | Only<ExistingSpec<T, E>>;
+
+/** The NestJS provider type that matches the option names `N`. */
+type ProviderOf<T, N> = "useFactory" extends N
+	? FactoryProvider<T>
+	: "useClass" extends N
+		? ClassProvider<T>
+		: "useExisting" extends N
+			? ExistingProvider<T>
+			: ValueProvider<T>;
 
 /**
  * Builds a provider for a token and checks the value it supplies against the
@@ -60,25 +88,17 @@ export interface ExistingSpec<E extends InjectionToken> {
  * });
  * ```
  */
-export function provide<const K extends InjectionToken>(
-	token: K,
-	spec: ValueSpec<TokenValue<K>>,
-): ValueProvider<TokenValue<K>> & { readonly provide: K };
-export function provide<const K extends InjectionToken>(
-	token: K,
-	spec: ClassSpec<TokenValue<K>>,
-): ClassProvider<TokenValue<K>> & { readonly provide: K };
-export function provide<const K extends InjectionToken, const E extends InjectionToken>(
-	token: K,
-	spec: ExistingSpec<E> & (TokenValue<E> extends TokenValue<K> ? unknown : never),
-): ExistingProvider<TokenValue<K>> & { readonly provide: K };
 export function provide<
 	const K extends InjectionToken,
+	// The names of the given options. They select the return type, and one signature
+	// for every kind of provider keeps type errors specific.
+	const N extends SpecKey,
 	const I extends ReadonlyArray<Dependency> = readonly [],
+	const E extends InjectionToken = InjectionToken,
 >(
 	token: K,
-	spec: FactorySpec<TokenValue<K>, I>,
-): FactoryProvider<TokenValue<K>> & { readonly provide: K };
+	spec: ProviderSpec<TokenValue<K>, I, E> & { readonly [P in N]?: unknown },
+): ProviderOf<TokenValue<K>, N> & { readonly provide: K };
 export function provide(token: InjectionToken, spec: object) {
 	if ("useFactory" in spec && "inject" in spec && Array.isArray(spec.inject)) {
 		return {

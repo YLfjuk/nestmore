@@ -1,4 +1,10 @@
-import type { Provider } from "@nestjs/common";
+import type {
+	ClassProvider,
+	ExistingProvider,
+	FactoryProvider,
+	Provider,
+	ValueProvider,
+} from "@nestjs/common";
 import { describe, expect, expectTypeOf, it } from "vite-plus/test";
 
 import { optional, provide, token } from "nestmore";
@@ -80,6 +86,23 @@ describe("provide", () => {
 			provide: PRIMARY_DB,
 			useExisting: "DB",
 		});
+	});
+
+	it("returns the matching NestJS provider type", () => {
+		expectTypeOf(provide(DB_URL, { useValue: "" })).toExtend<ValueProvider<string>>();
+		expectTypeOf(provide(Logger, { useClass: Logger })).toExtend<ClassProvider<Logger>>();
+		expectTypeOf(provide(PRIMARY_DB, { useExisting: DB })).toExtend<
+			ExistingProvider<Database>
+		>();
+		expectTypeOf(provide(DB_URL, { inject: [], useFactory: () => "" })).toExtend<
+			FactoryProvider<string>
+		>();
+	});
+
+	// oxlint-disable-next-line vitest/expect-expect -- The @ts-expect-error comments are the assertions.
+	it("rejects options of more than one kind of provider", () => {
+		// @ts-expect-error A provider has either a value or a factory.
+		provide(DB_URL, { useValue: "", useFactory: () => "" });
 	});
 
 	// oxlint-disable-next-line vitest/expect-expect -- The @ts-expect-error comments are the assertions.

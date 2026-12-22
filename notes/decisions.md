@@ -23,6 +23,12 @@ another in the same call, so the two steps are separate calls.
 **Required brand.** The brand property is required, so a plain string is never
 accepted where a typed token is expected.
 
+## Providers
+
+**One `provide` signature.** `provide` takes a union of the provider kinds, so a
+type error names the option that is wrong. The names of the given options
+select the return type.
+
 ## Runtime boundary
 
 **No runtime dependency on NestJS.** nestmore only builds plain objects that
@@ -68,6 +74,11 @@ dependency types are the same in NestJS 10, 11, and 12, and the
 **ESM and CommonJS builds.** NestJS 10 and 11 applications are CommonJS, and
 NestJS 12 is ESM-only, so the package ships both formats.
 
+**Subpaths without `exports` support.** The NestJS 10 application template uses
+a module resolution mode that ignores `exports` when it looks up types.
+`typesVersions` in the package manifest maps each subpath to its types for that
+mode. Every new subpath needs an entry there.
+
 **String config namespaces on NestJS 10.** `registerAs` in `@nestjs/config` 3
 accepts only string namespaces. Version 4 and later also accept symbols. The
 package README tells NestJS 10 users to use strings.
@@ -76,7 +87,8 @@ package README tells NestJS 10 users to use strings.
 the shared suite in `compat/suite` against each NestJS version. Each one marks
 nestmore as an injected dependency, so its peer dependency on
 `@nestjs/common` resolves to that package's version. `compat/nest-10` also
-typechecks with TypeScript 5.0, the oldest supported version.
+typechecks with TypeScript 5.0, the oldest supported version, and checks the
+README examples with the compiler options of the NestJS 10 template.
 
 ## Limitations
 
@@ -84,6 +96,11 @@ typechecks with TypeScript 5.0, the oldest supported version.
 information to parameter decorators, so `@Inject(TOKEN)` cannot check the
 parameter's declared type. The `TokenValue` type keeps the declared type in
 sync with the token, but it does not prevent a wrong annotation.
+
+**Environment variables need an assertion in `load`.** The function passed to
+`validated` returns the schema's input type, and `process.env` values may be
+`undefined`. A required string therefore needs `!`, although the schema checks
+the value at startup.
 
 ## Not built yet
 

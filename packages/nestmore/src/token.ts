@@ -1,5 +1,8 @@
 import type { InjectionToken, OptionalFactoryDependency } from "@nestjs/common";
 
+/** Marks a type as carrying the value type `T`. */
+export type ValueBrand<T> = { readonly "~nestmore.value": T };
+
 /**
  * An injection token that carries the type of the value it provides.
  *
@@ -9,9 +12,7 @@ import type { InjectionToken, OptionalFactoryDependency } from "@nestjs/common";
  * @typeParam T - The type of the value the token provides.
  * @typeParam K - The key NestJS sees.
  */
-export type Token<T, K extends InjectionToken = InjectionToken> = K & {
-	readonly "~nestmore.value": T;
-};
+export type Token<T, K extends InjectionToken = InjectionToken> = K & ValueBrand<T>;
 
 /**
  * A config namespace created by `registerAs` from `@nestjs/config`.
@@ -52,7 +53,7 @@ export type Dependency = RequiredDependency | Optional<RequiredDependency>;
 export type TokenValue<D> =
 	D extends Optional<infer R>
 		? TokenValue<R> | undefined
-		: D extends { readonly "~nestmore.value": infer T }
+		: D extends ValueBrand<infer T>
 			? T
 			: D extends ConfigNamespace
 				? Awaited<ReturnType<D>>

@@ -15,5 +15,6 @@ export {
 	type FactorySpec,
 	provide,
 	type ProviderScope,
+	type ProviderSpec,
 	type ValueSpec,
 } from "./provider.ts";

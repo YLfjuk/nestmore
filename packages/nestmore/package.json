@@ -29,6 +29,13 @@
 	"main": "./dist/index.cjs",
 	"module": "./dist/index.js",
 	"types": "./dist/index.d.cts",
+	"typesVersions": {
+		"*": {
+			"config": [
+				"./dist/config.d.cts"
+			]
+		}
+	},
 	"exports": {
 		".": {
 			"@nestmore/dev.src": "./src/index.ts",

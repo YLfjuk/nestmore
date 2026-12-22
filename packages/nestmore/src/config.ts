@@ -35,7 +35,7 @@ const formatIssue = ({ message, path }: StandardSchemaV1.Issue) => {
  * ```ts
  * export const dbConfig = registerAs(
  *   "db",
- *   validated(schema, () => ({ host: process.env.DB_HOST, port: process.env.DB_PORT })),
+ *   validated(schema, () => ({ host: process.env.DB_HOST!, port: process.env.DB_PORT })),
  * );
  * ```
  */
@@ -87,13 +87,27 @@ export type ConfigPath<S, D extends number = 6> = [D] extends [never]
 				[K in keyof S & string]: K | `${K}.${ConfigPath<S[K], Depth[D]>}`;
 			}[keyof S & string];
 
-/** The type of the value at a dot path of a config object. */
-export type ConfigPathValue<S, P extends string> = P extends keyof NonNullable<S>
-	? NonNullable<S>[P] | (S extends null | undefined ? undefined : never)
+type KeyofUnion<T> = T extends unknown ? keyof T : never;
+
+/** Gives every member of an object union all keys of the union. */
+type PatchUnion<T, K extends PropertyKey = KeyofUnion<T>> = T extends unknown
+	? T & { readonly [P in Exclude<K, keyof T>]?: never }
+	: never;
+
+type Fields<S> = PatchUnion<NonNullable<S>>;
+
+type UndefinedIfNullish<S> = S extends null | undefined ? undefined : never;
+
+/**
+ * The type of the value at a dot path of a config object. It includes
+ * `undefined` when a parent is optional, or when only some members of a union
+ * have the key.
+ */
+export type ConfigPathValue<S, P extends string> = P extends keyof Fields<S>
+	? Fields<S>[P] | UndefinedIfNullish<S>
 	: P extends `${infer H}.${infer R}`
-		? H extends keyof NonNullable<S>
-			? | ConfigPathValue<NonNullable<S>[H], R>
-				| (S extends null | undefined ? undefined : never)
+		? H extends keyof Fields<S>
+			? ConfigPathValue<Fields<S>[H], R> | UndefinedIfNullish<S>
 			: never
 		: never;
 
@@ -111,6 +125,11 @@ export type ConfigPathValue<S, P extends string> = P extends keyof NonNullable<S
  * ```
  */
 export interface TypedConfigService<S> {
+	get<P extends ConfigPath<S>>(
+		path: P,
+		defaultValue: Exclude<ConfigPathValue<S, P>, undefined>,
+	): Exclude<ConfigPathValue<S, P>, undefined>;
+	// Last, because ReturnType reads the last overload.
 	get<P extends ConfigPath<S>>(path: P): ConfigPathValue<S, P>;
 	getOrThrow<P extends ConfigPath<S>>(path: P): NonNullable<ConfigPathValue<S, P>>;
 }

@@ -1,14 +1,15 @@
 # nestmore
 
-Typed tokens, factory providers, and config for NestJS.
+Helpers for NestJS. The first ones cover typed tokens, factory providers, and
+config.
 
 nestmore checks NestJS dependency injection at compile time. Tokens carry the
 type of the value they provide, factory parameters follow their `inject` list,
 and config namespaces are validated and typed. Everything it builds is a plain
 NestJS token or provider, so it can sit next to code written without it.
 
-nestmore supports NestJS 10, 11, and 12, `@nestjs/config` 3, 4, and 12, and
-TypeScript 5.0 or later.
+nestmore supports NestJS 10, 11, and 12, `@nestjs/config` 3, 4, and 12,
+TypeScript 5.0 or later, and Node.js 22 or later.
 
 ## Install
 
@@ -101,7 +102,7 @@ import { validated } from "nestmore/config";
 export const dbConfig = registerAs(
 	"db",
 	validated(z.object({ host: z.string(), port: z.coerce.number() }), () => ({
-		host: process.env.DB_HOST,
+		host: process.env.DB_HOST!,
 		port: process.env.DB_PORT,
 	})),
 );
@@ -110,6 +111,10 @@ export const dbConfig = registerAs(
 The namespace's type is the schema's output. When validation fails, the factory
 rejects with a `ConfigValidationError` that lists every issue, and the
 application fails to start.
+
+The load function returns the schema's input type. TypeScript types every
+environment variable as `string | undefined`, so a required string needs `!`. A
+missing variable still fails validation at startup.
 
 On NestJS 10, `@nestjs/config` 3 accepts only string namespaces. Later versions
 also accept symbols.
@@ -146,6 +151,20 @@ provide(PORT, {
 	useFactory: (config) => config.getOrThrow("db.port"), // number
 });
 ```
+
+`get` includes `undefined` in its result when the value can be missing. Pass a
+default to remove it:
+
+```ts
+config.get("db.pool.max"); // number | undefined
+config.get("db.pool.max", 10); // number
+```
+
+On NestJS 10, `ConfigService` looks a path up in the environment variables
+before the config namespaces. If a variable has the same name as a namespace,
+`get("db")` returns the variable, a string. Windows ignores case in variable
+names, so `DB` also matches `db`. Paths inside a namespace, such as `"db.port"`,
+are not affected. Give the namespace a name that no variable uses.
 
 ## License
 

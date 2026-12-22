@@ -4,7 +4,7 @@
 	"description": "Runs the compat suite against NestJS 10.",
 	"type": "module",
 	"scripts": {
-		"typecheck": "tsc --noEmit",
+		"typecheck": "tsc --noEmit && tsc -p consumer",
 		"test": "vp test run"
 	},
 	"dependencies": {
@@ -19,7 +19,8 @@
 	"devDependencies": {
 		"@types/node": "catalog:",
 		"typescript": "5.0.4",
-		"vite-plus": "catalog:"
+		"vite-plus": "catalog:",
+		"zod": "catalog:"
 	},
 	"dependenciesMeta": {
 		"nestmore": {

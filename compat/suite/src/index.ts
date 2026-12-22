@@ -73,7 +73,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 // A minimal Standard Schema that turns a port string into a number.
 const dbSchema: StandardSchemaV1<
 	{ readonly host: string; readonly port: string },
-	{ readonly host: string; readonly port: number }
+	{ readonly host: string; readonly port: number; readonly replicas?: number }
 > = {
 	"~standard": {
 		version: 1,
@@ -94,6 +94,7 @@ const DB_URL = token<string>()("DB_URL");
 const PRIMARY_DB = token<Database>()(Symbol("PRIMARY_DB"));
 const MISSING = token<number>()("MISSING");
 const PORT = token<number>()("PORT");
+const REPLICAS = token<number>()("REPLICAS");
 
 const keys = (module: object) => new Set(Object.keys(module));
 
@@ -175,11 +176,16 @@ export const defineCompatSuite = (modules: CompatModules) => {
 						inject: [AppConfigService],
 						useFactory: (config) => config.getOrThrow("db.port"),
 					}),
+					provide(REPLICAS, {
+						inject: [AppConfigService],
+						useFactory: (config) => config.get("db.replicas", 3),
+					}),
 				],
 			});
 
 			expect(context.get(DB_URL)).toBe("postgres://localhost:5432");
 			expect(context.get(PORT)).toBe(5432);
+			expect(context.get(REPLICAS)).toBe(3);
 			await context.close();
 		});
 

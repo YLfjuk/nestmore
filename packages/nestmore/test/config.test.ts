@@ -4,6 +4,7 @@ import { z } from "zod";
 import { type TokenValue } from "nestmore";
 import {
 	type ConfigPath,
+	type ConfigPathValue,
 	type ConfigShape,
 	ConfigValidationError,
 	type TypedConfigService,
@@ -65,6 +66,17 @@ describe("config types", () => {
 		expectTypeOf<ReturnType<typeof config.getOrThrow<"db.pool">>>().toEqualTypeOf<{
 			max?: number | undefined;
 		}>();
+		expectTypeOf(() => config.get("db.pool.max", 10)).returns.toEqualTypeOf<number>();
+		// @ts-expect-error The default must have the value's type.
+		expectTypeOf(() => config.get("db.pool.max", "10")).toBeFunction();
 		expectTypeOf<"db.user">().not.toExtend<ConfigPath<AppConfig>>();
+	});
+
+	it("types keys that only some members of a union have", () => {
+		type Config = { tls: { mode: "off" } | { mode: "on"; cert: string } };
+
+		expectTypeOf<ConfigPath<Config>>().toEqualTypeOf<"tls" | "tls.mode" | "tls.cert">();
+		expectTypeOf<ConfigPathValue<Config, "tls.mode">>().toEqualTypeOf<"off" | "on">();
+		expectTypeOf<ConfigPathValue<Config, "tls.cert">>().toEqualTypeOf<string | undefined>();
 	});
 });
