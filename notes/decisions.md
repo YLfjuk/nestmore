@@ -52,9 +52,15 @@ nestmore's helpers. nestmore does not augment NestJS's own types.
 `@nestjs/config` copy creates the namespace, and nestmore needs no runtime import
 of it.
 
-**Namespaces are injected directly.** `provide` accepts a `registerAs` result in
-an `inject` list and passes its `KEY` to NestJS. It recognizes the result by its
-`KEY` and `asProvider` properties.
+**Namespaces are used directly.** `provide` accepts a `registerAs` result in an
+`inject` list, as `useExisting`, and as the provided token, and passes its `KEY`
+to NestJS. It recognizes the result by its `KEY` and `asProvider` properties.
+`registerAs` types `KEY` as a plain string, so the namespace itself carries the
+type.
+
+**The type can start from the namespace or from a token.** `TokenValue` reads a
+namespace's type. A token declared first checks the namespace through
+`useExisting`.
 
 **Validation is async.** A Standard Schema may validate asynchronously, so the
 factory always returns a promise. NestJS resolves async config factories before
@@ -77,7 +83,7 @@ NestJS 12 is ESM-only, so the package ships both formats.
 **Subpaths without `exports` support.** The NestJS 10 application template uses
 a module resolution mode that ignores `exports` when it looks up types.
 `typesVersions` in the package manifest maps each subpath to its types for that
-mode. Every new subpath needs an entry there.
+mode. The build generates the entries from the package's entry points.
 
 **String config namespaces on NestJS 10.** `registerAs` in `@nestjs/config` 3
 accepts only string namespaces. Version 4 and later also accept symbols. The

@@ -32,6 +32,8 @@ take this shape.
   schema's output type.
 - A config namespace can be listed in a factory's `inject` list and provides
   its validated value.
+- A namespace's type can be read from the namespace, and a namespace can be
+  checked against a typed token.
 - `ConfigService.get` can be typed by dot path for a set of namespaces.
 
 ## Compatibility
