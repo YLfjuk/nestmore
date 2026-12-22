@@ -1,14 +1,11 @@
 // Runs the same checks against the NestJS version of each compat package. The
-// package passes in its own NestJS and test modules, so every check resolves
+// package passes in its own nestmore, NestJS, and test modules, so every check resolves
 // providers with that version and reports to that package's test runner.
 import type { StandardSchemaV1 } from "@standard-schema/spec";
 import type * as Vitest from "vite-plus/test";
 
-import * as nestmore from "nestmore";
-import * as nestmoreConfig from "nestmore/config";
-
-const { optional, provide, token } = nestmore;
-const { ConfigValidationError, validated } = nestmoreConfig;
+import type * as nestmore from "nestmore";
+import type * as nestmoreConfig from "nestmore/config";
 
 type Key = string | symbol | (abstract new (...args: never) => unknown);
 
@@ -19,14 +16,18 @@ interface RootModule {
 }
 
 interface ApplicationContext {
-	get(token: Key): unknown;
+	get(token: Key, options?: { readonly strict: boolean }): unknown;
 	close(): Promise<void>;
 }
+
+type ModuleImport = NonNullable<nestmore.AsyncFactoryOptions<unknown, []>["imports"]>[number];
 
 type ConfigFactory = () => Promise<Record<string, unknown>>;
 
 // Methods, so each NestJS version's wider signatures fit.
 export interface CompatModules {
+	readonly nestmore: object;
+	readonly nestmoreConfig: object;
 	readonly vitest: Pick<typeof Vitest, "describe" | "expect" | "it">;
 	readonly NestFactory: {
 		createApplicationContext(
@@ -34,7 +35,14 @@ export interface CompatModules {
 			options: { readonly logger: false; readonly abortOnError: false },
 		): Promise<ApplicationContext>;
 	};
+	readonly ConfigurableModuleBuilder: new () => {
+		build(): {
+			readonly ConfigurableModuleClass: { registerAsync(options: object): object };
+			readonly MODULE_OPTIONS_TOKEN: string | symbol;
+		};
+	};
 	readonly ConfigModule: {
+		forFeature(config: ConfigFactory): Promise<object> | object;
 		forRoot(options: {
 			readonly isGlobal: boolean;
 			readonly ignoreEnvFile: boolean;
@@ -63,6 +71,16 @@ class Metrics {
 	readonly count: number = 0;
 }
 
+class Repository {
+	readonly db: Database;
+	readonly port: number;
+
+	constructor(db: Database, port: number) {
+		this.db = db;
+		this.port = port;
+	}
+}
+
 // NestJS identifies the root module by its class.
 // oxlint-disable-next-line typescript/no-extraneous-class
 class AppModule {}
@@ -89,19 +107,25 @@ const dbSchema: StandardSchemaV1<
 	},
 };
 
-const DB = token<Database>()("DB");
-const DB_OPTIONS = token<{ readonly host: string; readonly port: number }>()("DB_OPTIONS");
-const DB_URL = token<string>()("DB_URL");
-const PRIMARY_DB = token<Database>()(Symbol("PRIMARY_DB"));
-const MISSING = token<number>()("MISSING");
-const PORT = token<number>()("PORT");
-const REPLICAS = token<number>()("REPLICAS");
-
 const keys = (module: object) => new Set(Object.keys(module));
 
 export const defineCompatSuite = (modules: CompatModules) => {
 	const { describe, expect, it } = modules.vitest;
 	const { NestFactory, ConfigModule, ConfigService } = modules;
+	// TypeScript cannot compare generic functions across copies of nestmore. Each
+	// compat package checks the types of its own copy.
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion
+	const { factory, InjectToken, optional, provide, token } = modules.nestmore as typeof nestmore;
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion
+	const { ConfigValidationError, validated } = modules.nestmoreConfig as typeof nestmoreConfig;
+
+	const DB = token<Database>()("DB");
+	const DB_OPTIONS = token<{ readonly host: string; readonly port: number }>()("DB_OPTIONS");
+	const DB_URL = token<string>()("DB_URL");
+	const PRIMARY_DB = token<Database>()(Symbol("PRIMARY_DB"));
+	const MISSING = token<number>()("MISSING");
+	const PORT = token<number>()("PORT");
+	const REPLICAS = token<number>()("REPLICAS");
 
 	const createContext = async (metadata: Omit<RootModule, "module">) =>
 		NestFactory.createApplicationContext(
@@ -150,6 +174,59 @@ export const defineCompatSuite = (modules: CompatModules) => {
 			});
 
 			expect(context.get(DB)).toEqual({ url: "async", replicas: 2 });
+			await context.close();
+		});
+	});
+
+	describe("InjectToken", () => {
+		it("injects constructor parameters", async () => {
+			// Called as functions, because the suite does not compile decorators.
+			InjectToken(DB)(Repository, undefined, 0);
+			InjectToken(PORT)(Repository, undefined, 1);
+
+			const context = await createContext({
+				providers: [
+					Repository,
+					provide(DB, { useValue: { url: "db", replicas: undefined } }),
+					provide(PORT, { useValue: 5432 }),
+				],
+			});
+
+			expect(context.get(Repository)).toEqual({
+				db: { url: "db", replicas: undefined },
+				port: 5432,
+			});
+			await context.close();
+		});
+	});
+
+	describe("factory", () => {
+		it("configures a dynamic module from its own imports", async () => {
+			const dbConfig = loadDbConfig("5432");
+			const { ConfigurableModuleClass, MODULE_OPTIONS_TOKEN } =
+				new modules.ConfigurableModuleBuilder().build();
+
+			const context = await createContext({
+				imports: [
+					ConfigurableModuleClass.registerAsync(
+						factory({
+							// The module type differs between NestJS versions.
+							// oxlint-disable-next-line typescript/no-unsafe-type-assertion
+							imports: [ConfigModule.forFeature(dbConfig) as ModuleImport],
+							inject: [dbConfig, optional(MISSING)],
+							useFactory: ({ host, port }, missing) => {
+								expect(missing).toBeUndefined();
+
+								return { url: `${host}:${port}` };
+							},
+						}),
+					),
+				],
+			});
+
+			expect(context.get(MODULE_OPTIONS_TOKEN, { strict: false })).toEqual({
+				url: "localhost:5432",
+			});
 			await context.close();
 		});
 	});
@@ -239,8 +316,10 @@ export const defineCompatSuite = (modules: CompatModules) => {
 
 	describe("CommonJS entry points", () => {
 		it("load the same API", () => {
-			expect(keys(modules.requireCommonJs("nestmore"))).toEqual(keys(nestmore));
-			expect(keys(modules.requireCommonJs("nestmore/config"))).toEqual(keys(nestmoreConfig));
+			expect(keys(modules.requireCommonJs("nestmore"))).toEqual(keys(modules.nestmore));
+			expect(keys(modules.requireCommonJs("nestmore/config"))).toEqual(
+				keys(modules.nestmoreConfig),
+			);
 		});
 	});
 };
