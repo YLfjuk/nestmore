@@ -1,6 +1,6 @@
-# nestype requirements
+# nestmore requirements
 
-nestype adds compile-time checks to NestJS dependency injection without
+nestmore adds compile-time checks to NestJS dependency injection without
 changing how NestJS resolves providers at runtime. The
 [decisions](decisions.md) record why the requirements take this shape.
 
@@ -22,7 +22,7 @@ changing how NestJS resolves providers at runtime. The
 - An optional dependency provides its value type or `undefined`.
 - The value a provider supplies must be assignable to its token's type.
 - `provide` returns an ordinary NestJS provider object, which can be listed
-  next to providers written without nestype.
+  next to providers written without nestmore.
 
 ## Config
 
@@ -37,5 +37,5 @@ changing how NestJS resolves providers at runtime. The
 
 - NestJS 10, 11, and 12, with `@nestjs/config` 3, 4, and 12.
 - ESM and CommonJS consumers.
-- Code written without nestype keeps working unchanged next to code that uses
+- Code written without nestmore keeps working unchanged next to code that uses
   it.

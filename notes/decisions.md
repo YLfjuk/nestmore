@@ -1,4 +1,4 @@
-# nestype decisions and limitations
+# nestmore decisions and limitations
 
 This file records the design decisions behind the [requirements](requirements.md),
 known limitations, and work that is not done yet.
@@ -19,20 +19,20 @@ accepted where a typed token is expected.
 
 ## Runtime boundary
 
-**No runtime dependency on NestJS.** nestype only builds plain objects that
+**No runtime dependency on NestJS.** nestmore only builds plain objects that
 NestJS already understands, and it imports NestJS types only. The consumer's
-own copy of NestJS does all resolution, so nestype works across NestJS majors
+own copy of NestJS does all resolution, so nestmore works across NestJS majors
 and module formats without loading a second copy.
 
 **Native usage stays compatible.** Typed tokens and `provide` results work
 anywhere NestJS accepts a token or a provider. Type checks come only from
-nestype's helpers. nestype does not augment NestJS's own types.
+nestmore's helpers. nestmore does not augment NestJS's own types.
 
 ## Compatibility
 
 **NestJS 10 to 12.** The injection token, factory provider, and optional
 dependency types are the same in NestJS 10, 11, and 12, and the
-`@nestjs/config` APIs nestype relies on are the same in versions 3, 4, and 12.
+`@nestjs/config` APIs nestmore relies on are the same in versions 3, 4, and 12.
 
 **ESM and CommonJS builds.** NestJS 10 and 11 applications are CommonJS, and
 NestJS 12 is ESM-only, so the package ships both formats.

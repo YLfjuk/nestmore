@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-nestype has no published release yet. Once releases exist, security fixes
+nestmore has no published release yet. Once releases exist, security fixes
 target the latest published version.
 
 ## Reporting a vulnerability

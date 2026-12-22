@@ -1,6 +1,6 @@
-# Contributing to nestype
+# Contributing to nestmore
 
-nestype is in early development. The [requirements](notes/requirements.md) and
+nestmore is in early development. The [requirements](notes/requirements.md) and
 [decisions](notes/decisions.md) describe what the library must do and why. Open
 an issue before starting a large change, so the design can be discussed first.
 

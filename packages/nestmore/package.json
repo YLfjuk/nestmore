@@ -1,5 +1,5 @@
 {
-	"name": "nestype",
+	"name": "nestmore",
 	"version": "0.0.0",
 	"private": true,
 	"description": "Typed tokens, factory providers, and config for NestJS.",
@@ -9,16 +9,16 @@
 		"nestjs",
 		"typescript"
 	],
-	"homepage": "https://github.com/YLfjuk/nestype/tree/main/packages/nestype#readme",
+	"homepage": "https://github.com/YLfjuk/nestmore/tree/main/packages/nestmore#readme",
 	"bugs": {
-		"url": "https://github.com/YLfjuk/nestype/issues"
+		"url": "https://github.com/YLfjuk/nestmore/issues"
 	},
 	"license": "MIT",
 	"author": "YLfjuk (https://github.com/YLfjuk)",
 	"repository": {
 		"type": "git",
-		"url": "git+https://github.com/YLfjuk/nestype.git",
-		"directory": "packages/nestype"
+		"url": "git+https://github.com/YLfjuk/nestmore.git",
+		"directory": "packages/nestmore"
 	},
 	"files": [
 		"dist",
@@ -31,7 +31,7 @@
 	"types": "./dist/index.d.cts",
 	"exports": {
 		".": {
-			"@nestype/dev.src": "./src/index.ts",
+			"@nestmore/dev.src": "./src/index.ts",
 			"import": "./dist/index.js",
 			"require": "./dist/index.cjs"
 		},

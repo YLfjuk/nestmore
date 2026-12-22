@@ -1,6 +1,6 @@
 {
 	"compilerOptions": {
-		"customConditions": ["@nestype/dev.src"],
+		"customConditions": ["@nestmore/dev.src"],
 		"target": "ES2022",
 		"lib": ["ES2022"],
 		"module": "Preserve",

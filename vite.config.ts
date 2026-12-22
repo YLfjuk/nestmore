@@ -27,7 +27,7 @@ export default defineConfig({
 				},
 				{
 					groupName: "scope",
-					elementNamePattern: ["nestype", "nestype/**", "@nestype/**"],
+					elementNamePattern: ["nestmore", "nestmore/**", "@nestmore/**"],
 				},
 			],
 			internalPattern: ["@/"],
