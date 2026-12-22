@@ -9,10 +9,12 @@ import type {
 } from "@nestjs/common";
 
 import {
+	type ConfigNamespace,
 	type Dependency,
 	type TokenValue,
 	type TokenValues,
 	toFactoryDependency,
+	toInjectionToken,
 	type ValueBrand,
 } from "./token.ts";
 
@@ -71,6 +73,9 @@ type ProviderOf<T, N> = "useFactory" extends N
 			? ExistingProvider<T>
 			: ValueProvider<T>;
 
+/** The key NestJS sees for a token or config namespace. */
+type KeyOf<K> = K extends ConfigNamespace ? K["KEY"] : K;
+
 /**
  * Builds a provider for a token and checks the value it supplies against the
  * token's type.
@@ -98,15 +103,24 @@ export function provide<
 >(
 	token: K,
 	spec: ProviderSpec<TokenValue<K>, I, E> & { readonly [P in N]?: unknown },
-): ProviderOf<TokenValue<K>, N> & { readonly provide: K };
-export function provide(token: InjectionToken, spec: object) {
+): ProviderOf<TokenValue<K>, N> & { readonly provide: KeyOf<K> };
+export function provide(
+	token: InjectionToken,
+	spec: { readonly inject?: unknown; readonly useExisting?: InjectionToken },
+) {
+	const key = toInjectionToken(token);
+
 	if ("useFactory" in spec && "inject" in spec && Array.isArray(spec.inject)) {
 		return {
 			...spec,
-			provide: token,
+			provide: key,
 			inject: (spec.inject as ReadonlyArray<Dependency>).map(toFactoryDependency),
 		};
 	}
 
-	return { ...spec, provide: token };
+	if (spec.useExisting !== undefined) {
+		return { ...spec, provide: key, useExisting: toInjectionToken(spec.useExisting) };
+	}
+
+	return { ...spec, provide: key };
 }

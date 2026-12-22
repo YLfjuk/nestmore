@@ -98,7 +98,8 @@ const isConfigNamespace = (dependency: unknown): dependency is ConfigNamespace =
 	"asProvider" in dependency &&
 	typeof dependency.asProvider === "function";
 
-const toInjectionToken = (dependency: RequiredDependency): InjectionToken =>
+/** @internal Converts a config namespace to its key, and keeps any other token. */
+export const toInjectionToken = (dependency: RequiredDependency): InjectionToken =>
 	isConfigNamespace(dependency) ? dependency.KEY : dependency;
 
 /** @internal Converts an `inject` entry to the form NestJS resolves. */

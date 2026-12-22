@@ -26,6 +26,12 @@ const DB_URL = token<string>()("DB_URL");
 const PRIMARY_DB = token<Database>()(Symbol("PRIMARY_DB"));
 const PORT = token<number>()("PORT");
 
+// The parts of a `registerAs` result that nestmore reads.
+const dbConfig = Object.assign(async () => ({ url: "postgres://" }), {
+	KEY: "CONFIGURATION(db)",
+	asProvider: () => ({}),
+});
+
 describe("provide", () => {
 	it("infers factory parameters from the inject list", () => {
 		const provider = provide(DB, {
@@ -88,6 +94,17 @@ describe("provide", () => {
 		});
 	});
 
+	it("uses the key of a config namespace", () => {
+		expect(provide(DB, { useExisting: dbConfig })).toEqual({
+			provide: "DB",
+			useExisting: "CONFIGURATION(db)",
+		});
+
+		const override = provide(dbConfig, { useValue: { url: "" } });
+		expect(override).toEqual({ provide: "CONFIGURATION(db)", useValue: { url: "" } });
+		expectTypeOf(override.provide).toExtend<string>();
+	});
+
 	it("returns the matching NestJS provider type", () => {
 		expectTypeOf(provide(DB_URL, { useValue: "" })).toExtend<ValueProvider<string>>();
 		expectTypeOf(provide(Logger, { useClass: Logger })).toExtend<ClassProvider<Logger>>();
@@ -113,5 +130,9 @@ describe("provide", () => {
 		provide(Logger, { useClass: Metrics });
 		// @ts-expect-error A number is not a Database.
 		provide(DB, { useExisting: PORT });
+		// @ts-expect-error The namespace's value is not a string.
+		provide(DB_URL, { useExisting: dbConfig });
+		// @ts-expect-error A number is not the namespace's value.
+		provide(dbConfig, { useValue: 5432 });
 	});
 });

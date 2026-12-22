@@ -121,6 +121,20 @@ also accept symbols.
 
 ### Injecting a namespace
 
+The namespace is a normal `registerAs` result, so its `KEY` works with `@Inject`.
+`TokenValue` reads the type of the config from it:
+
+```ts
+import type { TokenValue } from "nestmore";
+
+type DbConfig = TokenValue<typeof dbConfig>; // { host: string; port: number }
+
+@Injectable()
+export class DbHealth {
+	constructor(@Inject(dbConfig.KEY) private readonly config: DbConfig) {}
+}
+```
+
 List a namespace in a factory's `inject` list to receive its validated value:
 
 ```ts
@@ -128,6 +142,23 @@ provide(DB, {
 	inject: [dbConfig],
 	useFactory: ({ host, port }) => connect(`postgres://${host}:${port}`),
 });
+```
+
+List `dbConfig` itself there, not `dbConfig.KEY`. `registerAs` types the key as a
+plain string, so on its own it provides `unknown`.
+
+The type can also start from a token. Declare the token first, then point it at
+the namespace. A namespace whose value does not fit the token is a type error:
+
+```ts
+interface DbOptions {
+	readonly host: string;
+	readonly port: number;
+}
+
+export const DB_OPTIONS = token<DbOptions>()("DB_OPTIONS");
+
+provide(DB_OPTIONS, { useExisting: dbConfig });
 ```
 
 ### Typed `ConfigService`
