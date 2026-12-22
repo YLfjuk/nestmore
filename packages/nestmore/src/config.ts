@@ -1,0 +1,116 @@
+import type { StandardSchemaV1 } from "@standard-schema/spec";
+
+import type { ConfigNamespace, TokenValue } from "./token.ts";
+
+/** Thrown when a config namespace does not match its schema. */
+export class ConfigValidationError extends Error {
+	override readonly name = "ConfigValidationError";
+	readonly issues: ReadonlyArray<StandardSchemaV1.Issue>;
+
+	constructor(issues: ReadonlyArray<StandardSchemaV1.Issue>) {
+		super(`Invalid config:\n${issues.map(formatIssue).join("\n")}`);
+		this.issues = issues;
+	}
+}
+
+const formatIssue = ({ message, path }: StandardSchemaV1.Issue) => {
+	const keys = path?.map((segment) =>
+		String(typeof segment === "object" ? segment.key : segment),
+	);
+
+	return keys === undefined || keys.length === 0
+		? `- ${message}`
+		: `- ${keys.join(".")}: ${message}`;
+};
+
+/**
+ * Creates a config factory that validates the loaded values with a
+ * [Standard Schema](https://standardschema.dev) and resolves to the schema's
+ * output. Pass the result to `registerAs`.
+ *
+ * The factory rejects with a {@link ConfigValidationError} when validation
+ * fails, so the application fails to start.
+ *
+ * @example
+ * ```ts
+ * export const dbConfig = registerAs(
+ *   "db",
+ *   validated(schema, () => ({ host: process.env.DB_HOST, port: process.env.DB_PORT })),
+ * );
+ * ```
+ */
+export const validated =
+	<S extends StandardSchemaV1>(
+		schema: S,
+		load: () => StandardSchemaV1.InferInput<S>,
+	): (() => Promise<StandardSchemaV1.InferOutput<S>>) =>
+	async () => {
+		const result = await schema["~standard"].validate(load());
+		if (result.issues !== undefined) throw new ConfigValidationError(result.issues);
+
+		return result.value;
+	};
+
+/**
+ * The config object of a set of namespaces, keyed by namespace.
+ *
+ * @example
+ * ```ts
+ * type AppConfig = ConfigShape<{ db: typeof dbConfig; http: typeof httpConfig }>;
+ * ```
+ */
+export type ConfigShape<N extends Record<string, ConfigNamespace>> = {
+	readonly [K in keyof N]: TokenValue<N[K]>;
+};
+
+type Leaf =
+	| string
+	| number
+	| boolean
+	| bigint
+	| symbol
+	| null
+	| undefined
+	| Date
+	| RegExp
+	| ((...args: never) => unknown)
+	| ReadonlyArray<unknown>;
+
+type Depth = [never, 0, 1, 2, 3, 4, 5];
+
+/** The dot paths of a config object, up to six levels deep. */
+export type ConfigPath<S, D extends number = 6> = [D] extends [never]
+	? never
+	: S extends Leaf
+		? never
+		: {
+				[K in keyof S & string]: K | `${K}.${ConfigPath<S[K], Depth[D]>}`;
+			}[keyof S & string];
+
+/** The type of the value at a dot path of a config object. */
+export type ConfigPathValue<S, P extends string> = P extends keyof NonNullable<S>
+	? NonNullable<S>[P] | (S extends null | undefined ? undefined : never)
+	: P extends `${infer H}.${infer R}`
+		? H extends keyof NonNullable<S>
+			? | ConfigPathValue<NonNullable<S>[H], R>
+				| (S extends null | undefined ? undefined : never)
+			: never
+		: never;
+
+/**
+ * The parts of `ConfigService` from `@nestjs/config` typed by dot path.
+ *
+ * Give `ConfigService` this type with `token`, and inject that token
+ * instead of the class.
+ *
+ * @example
+ * ```ts
+ * const AppConfig = token<TypedConfigService<ConfigShape<{ db: typeof dbConfig }>>>()(
+ *   ConfigService,
+ * );
+ * ```
+ */
+export interface TypedConfigService<S> {
+	get<P extends ConfigPath<S>>(path: P): ConfigPathValue<S, P>;
+	getOrThrow<P extends ConfigPath<S>>(path: P): NonNullable<ConfigPathValue<S, P>>;
+}

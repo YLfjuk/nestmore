@@ -23,6 +23,7 @@ export default defineConfig({
 	pack: {
 		entry: {
 			index: "src/index.ts",
+			config: "src/config.ts",
 		},
 		// NestJS 10 and 11 applications are CommonJS; NestJS 12 is ESM-only.
 		format: ["esm", "cjs"],

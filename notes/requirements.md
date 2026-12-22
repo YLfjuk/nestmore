@@ -38,6 +38,7 @@ take this shape.
 
 - NestJS 10, 11, and 12, with `@nestjs/config` 3, 4, and 12.
 - Node.js 22 or later.
+- TypeScript 5.0 or later.
 - ESM and CommonJS consumers.
 - Code written without nestmore keeps working unchanged next to code that uses
   it.

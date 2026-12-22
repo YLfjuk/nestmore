@@ -1,2 +1,19 @@
-// oxlint-disable-next-line unicorn/require-module-specifiers -- No public API yet.
-export {};
+export {
+	type ConfigNamespace,
+	type Dependency,
+	type Optional,
+	optional,
+	type RequiredDependency,
+	type Token,
+	token,
+	type TokenValue,
+	type TokenValues,
+} from "./token.ts";
+export {
+	type ClassSpec,
+	type ExistingSpec,
+	type FactorySpec,
+	provide,
+	type ProviderScope,
+	type ValueSpec,
+} from "./provider.ts";

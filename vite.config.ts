@@ -67,6 +67,10 @@ export default defineConfig({
 			correctness: "error",
 			suspicious: "error",
 		},
+		rules: {
+			// NestJS needs reflect-metadata loaded before its decorators run.
+			"import/no-unassigned-import": ["error", { allow: ["reflect-metadata"] }],
+		},
 		options: {
 			typeAware: true,
 			typeCheck: true,
