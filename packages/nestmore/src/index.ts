@@ -8,6 +8,7 @@ export {
 	token,
 	type TokenValue,
 	type TokenValues,
+	type ValueBrand,
 } from "./token.ts";
 export {
 	type ClassSpec,

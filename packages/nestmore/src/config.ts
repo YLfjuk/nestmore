@@ -1,6 +1,6 @@
 import type { StandardSchemaV1 } from "@standard-schema/spec";
 
-import type { ConfigNamespace, TokenValue } from "./token.ts";
+import type { ConfigNamespace, TokenValue, ValueBrand } from "./token.ts";
 
 /** Thrown when a config namespace does not match its schema. */
 export class ConfigValidationError extends Error {
@@ -24,6 +24,17 @@ const formatIssue = ({ message, path }: StandardSchemaV1.Issue) => {
 };
 
 /**
+ * A config factory created by {@link validated}.
+ *
+ * `registerAs` adds `KEY` to the factory it receives and keeps the factory's
+ * type, so the key of the namespace carries the type of its value.
+ */
+export interface ValidatedFactory<T> {
+	(): Promise<T>;
+	readonly KEY?: ValueBrand<T>;
+}
+
+/**
  * Creates a config factory that validates the loaded values with a
  * [Standard Schema](https://standardschema.dev) and resolves to the schema's
  * output. Pass the result to `registerAs`.
@@ -43,7 +54,7 @@ export const validated =
 	<S extends StandardSchemaV1>(
 		schema: S,
 		load: () => StandardSchemaV1.InferInput<S>,
-	): (() => Promise<StandardSchemaV1.InferOutput<S>>) =>
+	): ValidatedFactory<StandardSchemaV1.InferOutput<S>> =>
 	async () => {
 		const result = await schema["~standard"].validate(load());
 		if (result.issues !== undefined) throw new ConfigValidationError(result.issues);
