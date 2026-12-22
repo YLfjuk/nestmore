@@ -38,6 +38,8 @@ const dbConfig = registerAs(
 	})),
 );
 
+const DB_CONFIG = dbConfig.KEY;
+
 type DbConfig = TokenValue<typeof dbConfig>;
 
 interface DbOptions {
@@ -77,6 +79,10 @@ class DbHealth {
 		provide(DB, {
 			inject: [dbConfig],
 			useFactory: ({ host, port }) => connect(`postgres://${host}:${port}`),
+		}),
+		provide(DB, {
+			inject: [DB_CONFIG],
+			useFactory: (config) => connect(`postgres://${config.host}:${config.port}`),
 		}),
 		provide(PORT, {
 			inject: [AppConfig],
