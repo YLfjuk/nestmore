@@ -81,6 +81,9 @@ describe("config types", () => {
 			max?: number | undefined;
 		}>();
 		expectTypeOf(() => config.get("db.pool.max", 10)).returns.toEqualTypeOf<number>();
+		expectTypeOf((path: "db.port" | "db.host") => config.get(path, "")).returns.toEqualTypeOf<
+			string | number
+		>();
 		// @ts-expect-error The default must have the value's type.
 		expectTypeOf(() => config.get("db.pool.max", "10")).toBeFunction();
 		expectTypeOf<"db.user">().not.toExtend<ConfigPath<AppConfig>>();

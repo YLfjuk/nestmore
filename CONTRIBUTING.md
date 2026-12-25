@@ -30,13 +30,17 @@ Project agent skills come from [skills.sh](https://skills.sh). Restore them with
 ## Checks
 
 Run `pnpm run check` before you push. It runs the format check and build, then
-lint, typecheck, and test. The compat packages read the built package, so lint
+lint, typecheck, test, and type benches. The compat packages read the built package, so lint
 and typecheck need the build first. `pnpm run format` rewrites files to fix
 formatting. The `scripts` field of the root [package.json](package.json) lists
 the individual checks.
 
 The packages in `compat/` run a shared test suite against NestJS 10, 11, and 12.
 They test the built package, so `pnpm run test` builds it first.
+
+`pnpm run bench:types` fails when a helper's types cost the TypeScript compiler more
+work than recorded. If the increase is intended, record it with
+`pnpm run bench:types -u` in `packages/nestmore`.
 
 CI runs the same scripts on Ubuntu and Windows, and builds and tests on the
 minimum and newest supported Node.js lines.
