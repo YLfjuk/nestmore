@@ -72,15 +72,22 @@ type SpecKey =
 	| "inject"
 	| keyof ProviderScope;
 
-/** Forbids the options of the other kinds of provider. */
-type Only<S> = S & { readonly [P in Exclude<SpecKey, keyof S>]?: never };
+/**
+ * Forbids every option except those named `N`. It takes names, not a spec, so
+ * TypeScript computes it once and not again for every token.
+ */
+type Only<N extends SpecKey> = { readonly [P in Exclude<SpecKey, N>]?: never };
 
 /** The options of any provider for a token whose value type is `T`. */
 export type ProviderSpec<
 	T,
 	I extends ReadonlyArray<Dependency>,
 	E extends InjectionToken = InjectionToken,
-> = Only<FactorySpec<T, I>> | Only<ValueSpec<T>> | Only<ClassSpec<T>> | Only<ExistingSpec<T, E>>;
+> =
+	| (FactorySpec<T, I> & Only<"useFactory" | "inject" | keyof ProviderScope>)
+	| (ValueSpec<T> & Only<"useValue">)
+	| (ClassSpec<T> & Only<"useClass" | keyof ProviderScope>)
+	| (ExistingSpec<T, E> & Only<"useExisting">);
 
 /** The NestJS provider type that matches the option names `N`. */
 type ProviderOf<T, N> = "useFactory" extends N

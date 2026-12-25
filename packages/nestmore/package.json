@@ -78,14 +78,17 @@
 	"scripts": {
 		"build": "vp pack",
 		"typecheck": "tsc --noEmit",
-		"test": "vp test run"
+		"test": "vp test run",
+		"bench:types": "node --conditions=@nestmore/dev.src bench/types.ts --checker tsgo --benchPercentThreshold 5 --formatCmd \"vp fmt\""
 	},
 	"dependencies": {
 		"@standard-schema/spec": "1.1.0"
 	},
 	"devDependencies": {
 		"@arethetypeswrong/core": "catalog:",
+		"@ark/attest": "catalog:",
 		"@nestjs/common": "catalog:",
+		"arktype": "catalog:",
 		"publint": "catalog:",
 		"reflect-metadata": "catalog:",
 		"rxjs": "catalog:",
