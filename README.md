@@ -1,3 +1,5 @@
+![nestmore](assets/banner.svg)
+
 # nestmore
 
 nestmore is a set of helpers for NestJS. The first ones type dependency
