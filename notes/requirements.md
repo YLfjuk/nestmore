@@ -32,6 +32,14 @@ take this shape.
 - `InjectToken` injects a token's value and checks that the parameter's declared
   type accepts it. NestJS's `@Inject` keeps working.
 
+## Provider lookup
+
+- A value read from a `ModuleRef` or an application context has the type of its
+  token, class, or config namespace. An untyped key gives `unknown`.
+- The result is an array when `each` is `true`, and a promise when the value is
+  resolved for a context.
+- NestJS's defaults, scopes, and errors apply unchanged.
+
 ## Config
 
 - A config namespace can be validated with any

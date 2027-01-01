@@ -9,9 +9,12 @@ import {
 	Patch,
 } from "@nestjs/common";
 import { ConfigModule, ConfigService, registerAs } from "@nestjs/config";
+// NestJS reads the ModuleRef class from the constructor's emitted metadata.
+// oxlint-disable-next-line typescript/consistent-type-imports
+import { ContextIdFactory, ModuleRef, NestFactory } from "@nestjs/core";
 import { z } from "zod";
 
-import { factory, InjectToken, optional, provide, token } from "nestmore";
+import { factory, getFrom, InjectToken, optional, provide, resolveFrom, token } from "nestmore";
 import type { TokenValue } from "nestmore";
 import { validated } from "nestmore/config";
 import type { ConfigShape, TypedConfigService } from "nestmore/config";
@@ -85,6 +88,30 @@ class CheckedRepository {
 	}
 }
 
+@Injectable()
+class Session {
+	readonly id: string = "session";
+}
+
+@Injectable()
+class ReportsService {
+	constructor(private readonly moduleRef: ModuleRef) {}
+
+	async run() {
+		const db: Database = getFrom(this.moduleRef, DB);
+		const urls: string[] = getFrom(this.moduleRef, DB_URL, { each: true });
+		// @ts-expect-error A Database is not a number.
+		const wrong: number = getFrom(this.moduleRef, DB);
+
+		const contextId = ContextIdFactory.create();
+		const session: Session = await resolveFrom(this.moduleRef, Session, contextId);
+
+		const { host } = getFrom(this.moduleRef, dbConfig, { strict: false });
+
+		return [db.url, urls, wrong, session.id, host];
+	}
+}
+
 const UpdateUserSchema = z.object({ name: z.string(), age: z.number().optional() });
 type UpdateUser = z.infer<typeof UpdateUserSchema>;
 
@@ -128,6 +155,8 @@ class DbModule extends ConfigurableModuleClass {}
 		UsersRepository,
 		DbHealth,
 		CheckedRepository,
+		Session,
+		ReportsService,
 		provide(DB_OPTIONS, { useExisting: dbConfig }),
 		provide(DB_URL, { useValue: "postgres://localhost" }),
 		provide(Logger, { useClass: ConsoleLogger }),
@@ -151,3 +180,9 @@ class DbModule extends ConfigurableModuleClass {}
 	],
 })
 export class AppModule {}
+
+export const bootstrap = async () => {
+	const app = await NestFactory.create(AppModule);
+
+	await app.listen(getFrom(app, PORT));
+};

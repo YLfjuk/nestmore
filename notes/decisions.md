@@ -45,6 +45,26 @@ the token's value type. This includes private parameters.
 name as the NestJS one it is based on, so an import cannot silently pick the
 unchecked version.
 
+## Provider lookup
+
+**Functions, not a wrapper or a type.** `getFrom` and `resolveFrom` take the
+`ModuleRef` and keep the order of NestJS's own arguments after it. A config namespace
+has to become its `KEY` at runtime, so a type for `ModuleRef` alone would accept a
+namespace that NestJS cannot find. A wrapper object would need to be created and stored
+in every class that looks something up.
+
+**The source is described by its methods.** The functions accept any object with
+NestJS's `get` or `resolve`. `ModuleRef` comes from `@nestjs/core`, which therefore
+does not have to be a peer dependency, and application contexts work too.
+
+**NestJS's behavior is passed through.** The key is the only argument that changes.
+The default of `strict` differs between a `ModuleRef` and an application context, and
+NestJS 10 handles some scoped and `each` lookups differently from later versions.
+nestmore does not hide either difference.
+
+**`each` has an overload for each case.** When TypeScript knows only that `each` may be
+`true`, the result is a value or an array.
+
 ## Runtime boundary
 
 **NestJS is a peer dependency.** `InjectToken` and the request decorators call
@@ -166,5 +186,5 @@ the value at startup.
 
 ## Not built yet
 
-- Typed `ModuleRef.get` and testing overrides.
+- Typed testing overrides.
 - Event handlers checked against a map of events.

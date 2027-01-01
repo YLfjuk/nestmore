@@ -11,6 +11,7 @@ export type {
 } from "./token.ts";
 export { InjectToken } from "./inject.ts";
 export type { InjectTokenDecorator } from "./inject.ts";
+export { getFrom, resolveFrom } from "./lookup.ts";
 export { factory, provide } from "./provider.ts";
 export type {
 	AsyncFactoryOptions,

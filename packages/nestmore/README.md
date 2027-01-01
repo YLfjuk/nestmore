@@ -1,7 +1,7 @@
 # nestmore
 
 Helpers for NestJS. The first ones cover typed tokens, factory providers,
-constructor injection, config, and request validation.
+constructor injection, provider lookup, config, and request validation.
 
 nestmore checks NestJS dependency injection at compile time. Tokens carry the
 type of the value they provide, factory parameters follow their `inject` list,
@@ -101,6 +101,60 @@ type Db = TokenValue<typeof DB>; // Database
 ```
 
 NestJS's own `@Inject` accepts the same tokens, without the check.
+
+## Looking up providers
+
+`getFrom` and `resolveFrom` call `get` and `resolve` on a `ModuleRef`, and type the
+result from the token:
+
+```ts
+import { ContextIdFactory, ModuleRef } from "@nestjs/core";
+
+import { getFrom, resolveFrom } from "nestmore";
+
+@Injectable()
+export class ReportsService {
+	constructor(private readonly moduleRef: ModuleRef) {}
+
+	async run() {
+		const db = getFrom(this.moduleRef, DB); // Database
+		const urls = getFrom(this.moduleRef, DB_URL, { each: true }); // string[]
+
+		const contextId = ContextIdFactory.create();
+		const session = await resolveFrom(this.moduleRef, Session, contextId); // Session
+	}
+}
+```
+
+They take a typed token, a class, or a config namespace. A plain string or symbol
+provides `unknown`.
+
+The options are NestJS's own. A `ModuleRef` looks only in its own module unless you
+pass `strict: false`. A config namespace belongs to `ConfigModule`, so it needs that
+option:
+
+```ts
+const { host } = getFrom(this.moduleRef, dbConfig, { strict: false });
+```
+
+An application context works in place of the `ModuleRef`, and looks in every module by
+default:
+
+```ts
+const app = await NestFactory.create(AppModule);
+
+await app.listen(getFrom(app, PORT));
+```
+
+NestJS does the lookup, so its errors are unchanged. `getFrom` throws for a
+request-scoped or transient provider. Use `resolveFrom` for those.
+
+NestJS 10 differs from later versions in two cases:
+
+- `get` does not throw for a provider that is request-scoped only because of a
+  dependency. It returns an instance that NestJS has not finished creating, or no value.
+- `resolve` with `each: true` repeats one value, or throws, for providers that are
+  neither request-scoped nor transient. Use `getFrom` with `each: true` for them.
 
 ## Dynamic modules
 
