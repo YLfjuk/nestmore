@@ -78,6 +78,16 @@ describe("getFrom", () => {
 		expectTypeOf(getFrom(moduleRef, DB, maybeEach)).toEqualTypeOf<Database | Array<Database>>();
 	});
 
+	it("rejects an object with another kind of get", () => {
+		// The parts of ConfigService from `@nestjs/config` that could be mistaken for a source.
+		const configService = { get: (path: string, _defaultValue?: unknown): unknown => path };
+
+		// @ts-expect-error ConfigService looks up paths, not tokens.
+		getFrom(configService, DB);
+		// @ts-expect-error A Map is not a ModuleRef.
+		expect(getFrom(new Map<string, string>(), DB)).toBeUndefined();
+	});
+
 	it("rejects a wrong type, key, or option", () => {
 		// @ts-expect-error A Database is not a number.
 		const wrong: number = getFrom(moduleRef, DB);
@@ -145,7 +155,7 @@ describe("type cost", () => {
 	});
 
 	it("gets the values of every module", () => {
-		attest.instantiations([32, "instantiations"]);
+		attest.instantiations([30, "instantiations"]);
 
 		return () => getFrom(moduleRef, DB, { each: true });
 	});

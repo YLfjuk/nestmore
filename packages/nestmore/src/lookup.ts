@@ -3,22 +3,28 @@ import type { InjectionToken } from "@nestjs/common";
 import { toInjectionToken } from "./token.ts";
 import type { RequiredDependency, TokenValue } from "./token.ts";
 
-type LookupOptions<E extends boolean | undefined = boolean | undefined> = {
+type StrictOption = {
 	/**
 	 * Looks only in the module that the `ModuleRef` or application context belongs to.
 	 * NestJS's default is `true` for a `ModuleRef` and `false` for an application context.
 	 */
-	strict?: boolean | undefined;
-	/** Returns the values of every module that registers the token, and ignores `strict`. */
-	each?: E;
+	strict?: boolean;
 };
 
-type EachOptions = LookupOptions & { each: true };
+type LookupOptions = StrictOption & {
+	/** Returns the values of every module that registers the token, and ignores `strict`. */
+	each?: boolean;
+};
+
+type SingleOptions = StrictOption & { each?: false | undefined };
+
+type EachOptions = StrictOption & { each: true };
 
 // The parts of ModuleRef that nestmore calls. An application context has them too, and
-// naming them here keeps @nestjs/core out of the peer dependencies.
+// naming them here keeps @nestjs/core out of the peer dependencies. They are properties,
+// because a method's parameters would also match a narrower `get`, such as a Map's.
 type GetSource = {
-	get(token: InjectionToken, options?: LookupOptions): unknown;
+	readonly get: (token: InjectionToken, options?: LookupOptions) => unknown;
 };
 
 type ContextId = { readonly id: number };
@@ -27,11 +33,11 @@ type ContextId = { readonly id: number };
 type ResolvedValue<D> = Awaited<TokenValue<D>>;
 
 type ResolveSource = {
-	resolve(
+	readonly resolve: (
 		token: InjectionToken,
 		contextId?: ContextId,
 		options?: LookupOptions,
-	): Promise<unknown>;
+	) => Promise<unknown>;
 };
 
 /**
@@ -53,7 +59,7 @@ type ResolveSource = {
 export function getFrom<D extends RequiredDependency>(
 	source: GetSource,
 	dependency: D,
-	options?: LookupOptions<false | undefined>,
+	options?: SingleOptions,
 ): TokenValue<D>;
 export function getFrom<D extends RequiredDependency>(
 	source: GetSource,
@@ -90,7 +96,7 @@ export function resolveFrom<D extends RequiredDependency>(
 	source: ResolveSource,
 	dependency: D,
 	contextId?: ContextId,
-	options?: LookupOptions<false | undefined>,
+	options?: SingleOptions,
 ): Promise<ResolvedValue<D>>;
 export function resolveFrom<D extends RequiredDependency>(
 	source: ResolveSource,

@@ -179,6 +179,13 @@ README examples with the compiler options of the NestJS 10 template.
 **Injected properties are not checked.** `InjectToken` covers constructor
 parameters only. A decorator cannot see the type of a private property.
 
+**A class without a public constructor provides `unknown`.** TypeScript reads the
+instance type from a public construct signature. Give such a class its type with
+`token`, as in `token<Store>()(Store)`.
+
+**`KEY` and `asProvider` mark a namespace.** A class with a static `KEY` and a static
+`asProvider` method is taken for a config namespace, and NestJS receives its `KEY`.
+
 **Environment variables need an assertion in `load`.** The function passed to
 `validated` returns the schema's input type, and `process.env` values may be
 `undefined`. A required string therefore needs `!`, although the schema checks
