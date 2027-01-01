@@ -23,6 +23,9 @@ type GetSource = {
 
 type ContextId = { readonly id: number };
 
+// `resolve` is async, so a provider whose value is a promise resolves to its result.
+type ResolvedValue<D> = Awaited<TokenValue<D>>;
+
 type ResolveSource = {
 	resolve(
 		token: InjectionToken,
@@ -88,19 +91,19 @@ export function resolveFrom<D extends RequiredDependency>(
 	dependency: D,
 	contextId?: ContextId,
 	options?: LookupOptions<false | undefined>,
-): Promise<TokenValue<D>>;
+): Promise<ResolvedValue<D>>;
 export function resolveFrom<D extends RequiredDependency>(
 	source: ResolveSource,
 	dependency: D,
 	contextId: ContextId | undefined,
 	options: EachOptions,
-): Promise<Array<TokenValue<D>>>;
+): Promise<Array<ResolvedValue<D>>>;
 export function resolveFrom<D extends RequiredDependency>(
 	source: ResolveSource,
 	dependency: D,
 	contextId?: ContextId,
 	options?: LookupOptions,
-): Promise<TokenValue<D> | Array<TokenValue<D>>>;
+): Promise<ResolvedValue<D> | Array<ResolvedValue<D>>>;
 export function resolveFrom(
 	source: ResolveSource,
 	dependency: RequiredDependency,

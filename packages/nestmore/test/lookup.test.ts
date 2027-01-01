@@ -18,6 +18,7 @@ abstract class Storage {
 
 const DB = token<Database>()("DB");
 const PORT = token<number>()(Symbol("PORT"));
+const PENDING = token<Promise<number>>()("PENDING");
 const LOGGER = token<{ readonly level: number }>()(Logger);
 
 // The parts of a `registerAs` result that nestmore reads.
@@ -115,6 +116,18 @@ describe("resolveFrom", () => {
 		>();
 	});
 
+	it("unwraps a value that is a promise", () => {
+		const each: boolean = Math.random() > 0.5;
+
+		expectTypeOf(resolveFrom(moduleRef, PENDING)).toEqualTypeOf<Promise<number>>();
+		expectTypeOf(resolveFrom(moduleRef, PENDING, undefined, { each: true })).toEqualTypeOf<
+			Promise<Array<number>>
+		>();
+		expectTypeOf(resolveFrom(moduleRef, PENDING, undefined, { each })).toEqualTypeOf<
+			Promise<number | Array<number>>
+		>();
+	});
+
 	it("rejects a wrong type or context", () => {
 		// @ts-expect-error The value is a promise.
 		const db: Database = resolveFrom(moduleRef, DB);
@@ -138,7 +151,7 @@ describe("type cost", () => {
 	});
 
 	it("resolves a value", () => {
-		attest.instantiations([30, "instantiations"]);
+		attest.instantiations([38, "instantiations"]);
 
 		return () => resolveFrom(moduleRef, DB);
 	});

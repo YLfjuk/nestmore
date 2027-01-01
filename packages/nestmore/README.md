@@ -129,9 +129,10 @@ export class ReportsService {
 They take a typed token, a class, or a config namespace. A plain string or symbol
 provides `unknown`.
 
-The options are NestJS's own. A `ModuleRef` looks only in its own module unless you
-pass `strict: false`. A config namespace belongs to `ConfigModule`, so it needs that
-option:
+The options are NestJS's own. For a single value, a `ModuleRef` looks only in its own
+module unless you pass `strict: false`. With `each: true` it returns the values from
+every module, whatever `strict` is. A config namespace belongs to `ConfigModule`, so
+reading it from another module needs `strict: false`:
 
 ```ts
 const { host } = getFrom(this.moduleRef, dbConfig, { strict: false });
@@ -149,12 +150,14 @@ await app.listen(getFrom(app, PORT));
 NestJS does the lookup, so its errors are unchanged. `getFrom` throws for a
 request-scoped or transient provider. Use `resolveFrom` for those.
 
-NestJS 10 differs from later versions in two cases:
+Older NestJS versions differ in two cases:
 
-- `get` does not throw for a provider that is request-scoped only because of a
-  dependency. It returns an instance that NestJS has not finished creating, or no value.
-- `resolve` with `each: true` repeats one value, or throws, for providers that are
-  neither request-scoped nor transient. Use `getFrom` with `each: true` for them.
+- Before 11.1.9, including NestJS 10, `get` does not throw for a provider that is
+  request-scoped only because of a dependency. It returns an instance that NestJS has
+  not finished creating, or no value.
+- Before 11.1.10, including NestJS 10, `resolve` with `each: true` repeats one value, or
+  throws, for providers that are neither request-scoped nor transient. Use `getFrom`
+  with `each: true` for them.
 
 ## Dynamic modules
 

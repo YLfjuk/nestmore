@@ -59,7 +59,7 @@ does not have to be a peer dependency, and application contexts work too.
 
 **NestJS's behavior is passed through.** The key is the only argument that changes.
 The default of `strict` differs between a `ModuleRef` and an application context, and
-NestJS 10 handles some scoped and `each` lookups differently from later versions.
+NestJS before 11.1.10 handles some scoped and `each` lookups differently.
 nestmore does not hide either difference.
 
 **`each` has an overload for each case.** When TypeScript knows only that `each` may be

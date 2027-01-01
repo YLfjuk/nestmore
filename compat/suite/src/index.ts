@@ -150,6 +150,7 @@ const PRIMARY_DB = token<Database>()(Symbol("PRIMARY_DB"));
 const MISSING = token<number>()("MISSING");
 const PORT = token<number>()("PORT");
 const REPLICAS = token<number>()("REPLICAS");
+const PENDING = token<Promise<number>>()("PENDING");
 const SESSION = token<{ readonly id: symbol }>()("SESSION");
 
 const session = (scope: Scope) =>
@@ -300,6 +301,19 @@ export const defineCompatSuite = (modules: CompatModules) => {
 
 			expect(new Set(ports)).toEqual(new Set([1, 2]));
 			expect(new Set(sessions.map(({ id }) => id)).size).toBe(2);
+			await context.close();
+		});
+
+		it("resolves a promise value to its result", async () => {
+			const { context, moduleRef } = await createModuleRef({
+				providers: [provide(PENDING, { useValue: Promise.resolve(5) })],
+			});
+			const values = await resolveFrom(moduleRef, PENDING, undefined, { each: true });
+
+			expect(values.map((value) => value.toFixed(1))).toEqual(["5.0"]);
+			await expect(
+				resolveFrom(moduleRef, PENDING).then((value) => value.toFixed(1)),
+			).resolves.toBe("5.0");
 			await context.close();
 		});
 
