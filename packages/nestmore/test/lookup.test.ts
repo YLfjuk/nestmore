@@ -78,6 +78,15 @@ describe("getFrom", () => {
 		expectTypeOf(getFrom(moduleRef, DB, maybeEach)).toEqualTypeOf<Database | Array<Database>>();
 	});
 
+	it("types a promise value as the promise or its result", () => {
+		const each: boolean = Math.random() > 0.5;
+		type Stored = Promise<number> | number;
+
+		expectTypeOf(getFrom(moduleRef, PENDING)).toEqualTypeOf<Stored>();
+		expectTypeOf(getFrom(moduleRef, PENDING, { each: true })).toEqualTypeOf<Array<Stored>>();
+		expectTypeOf(getFrom(moduleRef, PENDING, { each })).toEqualTypeOf<Stored | Array<Stored>>();
+	});
+
 	it("rejects an object with another kind of get", () => {
 		// The parts of ConfigService from `@nestjs/config` that could be mistaken for a source.
 		const configService = { get: (path: string, _defaultValue?: unknown): unknown => path };
@@ -149,13 +158,13 @@ describe("resolveFrom", () => {
 
 describe("type cost", () => {
 	it("gets a value", () => {
-		attest.instantiations([28, "instantiations"]);
+		attest.instantiations([39, "instantiations"]);
 
 		return () => getFrom(moduleRef, DB);
 	});
 
 	it("gets the values of every module", () => {
-		attest.instantiations([30, "instantiations"]);
+		attest.instantiations([41, "instantiations"]);
 
 		return () => getFrom(moduleRef, DB, { each: true });
 	});

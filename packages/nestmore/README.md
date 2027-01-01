@@ -150,6 +150,11 @@ await app.listen(getFrom(app, PORT));
 NestJS does the lookup, so its errors are unchanged. `getFrom` throws for a
 request-scoped or transient provider. Use `resolveFrom` for those.
 
+If a token's type is a promise, `getFrom` is typed as the promise or its result. NestJS
+returns the result for a factory provider. For `useValue`, it returns the promise until
+it has injected the value somewhere. `await resolveFrom(ref, token)` always gives the
+result.
+
 Older NestJS versions differ in two cases:
 
 - Before 11.1.9, including NestJS 10, `get` does not throw for a provider that is

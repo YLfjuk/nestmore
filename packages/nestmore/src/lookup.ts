@@ -29,6 +29,10 @@ type GetSource = {
 
 type ContextId = { readonly id: number };
 
+// NestJS awaits a factory's promise at startup, but a `useValue` promise only when it
+// first injects it, so `get` can return either.
+type StoredValue<D> = TokenValue<D> | Awaited<TokenValue<D>>;
+
 // `resolve` is async, so a provider whose value is a promise resolves to its result.
 type ResolvedValue<D> = Awaited<TokenValue<D>>;
 
@@ -49,6 +53,10 @@ type ResolveSource = {
  * apply: it throws when it finds no provider, or a request-scoped or transient
  * one. Use {@link resolveFrom} for those.
  *
+ * When the token's type is a promise, NestJS returns its result for a factory
+ * provider. For `useValue`, it returns the promise until it has injected the
+ * value somewhere. {@link resolveFrom} always gives the result.
+ *
  * @example
  * ```ts
  * const db = getFrom(moduleRef, DB);
@@ -60,17 +68,17 @@ export function getFrom<D extends RequiredDependency>(
 	source: GetSource,
 	dependency: D,
 	options?: SingleOptions,
-): TokenValue<D>;
+): StoredValue<D>;
 export function getFrom<D extends RequiredDependency>(
 	source: GetSource,
 	dependency: D,
 	options: EachOptions,
-): Array<TokenValue<D>>;
+): Array<StoredValue<D>>;
 export function getFrom<D extends RequiredDependency>(
 	source: GetSource,
 	dependency: D,
 	options?: LookupOptions,
-): TokenValue<D> | Array<TokenValue<D>>;
+): StoredValue<D> | Array<StoredValue<D>>;
 export function getFrom(
 	source: GetSource,
 	dependency: RequiredDependency,

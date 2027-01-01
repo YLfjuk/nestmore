@@ -317,6 +317,28 @@ export const defineCompatSuite = (modules: CompatModules) => {
 			await context.close();
 		});
 
+		it("gets a promise value until NestJS injects it", async () => {
+			const pending = provide(PENDING, { useValue: Promise.resolve(5) });
+			const unused = await createModuleRef({ providers: [pending] });
+			const injected = await createModuleRef({
+				providers: [
+					pending,
+					provide(PORT, { inject: [PENDING], useFactory: (value) => value }),
+				],
+			});
+			const fromFactory = await createModuleRef({
+				providers: [provide(PENDING, { useFactory: () => Promise.resolve(5) })],
+			});
+
+			expect(getFrom(unused.moduleRef, PENDING)).toBeInstanceOf(Promise);
+			expect(getFrom(injected.moduleRef, PENDING)).toBe(5);
+			expect(getFrom(fromFactory.moduleRef, PENDING)).toBe(5);
+			for (const { context, moduleRef } of [unused, injected, fromFactory]) {
+				await expect(resolveFrom(moduleRef, PENDING)).resolves.toBe(5);
+				await context.close();
+			}
+		});
+
 		it("resolves request-scoped values per context", async () => {
 			const { context, moduleRef } = await createModuleRef({
 				providers: [session(Scope.REQUEST)],
