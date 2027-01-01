@@ -45,6 +45,26 @@ the token's value type. This includes private parameters.
 name as the NestJS one it is based on, so an import cannot silently pick the
 unchecked version.
 
+## Provider lookup
+
+**Functions, not a wrapper or a type.** `getFrom` and `resolveFrom` take the
+`ModuleRef` and keep the order of NestJS's own arguments after it. A config namespace
+has to become its `KEY` at runtime, so a type for `ModuleRef` alone would accept a
+namespace that NestJS cannot find. A wrapper object would need to be created and stored
+in every class that looks something up.
+
+**The source is described by its methods.** The functions accept any object with
+NestJS's `get` or `resolve`. `ModuleRef` comes from `@nestjs/core`, which therefore
+does not have to be a peer dependency, and application contexts work too.
+
+**NestJS's behavior is passed through.** The key is the only argument that changes.
+The default of `strict` differs between a `ModuleRef` and an application context, and
+NestJS before 11.1.10 handles some scoped and `each` lookups differently.
+nestmore does not hide either difference.
+
+**`each` has an overload for each case.** When TypeScript knows only that `each` may be
+`true`, the result is a value or an array.
+
 ## Runtime boundary
 
 **NestJS is a peer dependency.** `InjectToken` and the request decorators call
@@ -159,6 +179,13 @@ README examples with the compiler options of the NestJS 10 template.
 **Injected properties are not checked.** `InjectToken` covers constructor
 parameters only. A decorator cannot see the type of a private property.
 
+**A class without a public constructor provides `unknown`.** TypeScript reads the
+instance type from a public construct signature. Give such a class its type with
+`token`, as in `token<Store>()(Store)`.
+
+**`KEY` and `asProvider` mark a namespace.** A class with a static `KEY` and a static
+`asProvider` method is taken for a config namespace, and NestJS receives its `KEY`.
+
 **Environment variables need an assertion in `load`.** The function passed to
 `validated` returns the schema's input type, and `process.env` values may be
 `undefined`. A required string therefore needs `!`, although the schema checks
@@ -166,5 +193,5 @@ the value at startup.
 
 ## Not built yet
 
-- Typed `ModuleRef.get` and testing overrides.
+- Typed testing overrides.
 - Event handlers checked against a map of events.

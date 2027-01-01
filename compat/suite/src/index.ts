@@ -8,7 +8,7 @@ import * as nestmore from "nestmore";
 import * as nestmoreConfig from "nestmore/config";
 import * as nestmoreHttp from "nestmore/http";
 
-const { factory, InjectToken, optional, provide, token } = nestmore;
+const { factory, getFrom, InjectToken, optional, provide, resolveFrom, token } = nestmore;
 const { ConfigValidationError, validated } = nestmoreConfig;
 const { ValidBody, ValidParam, ValidQuery } = nestmoreHttp;
 
@@ -20,7 +20,12 @@ type RootModule = {
 	readonly providers?: Array<object>;
 };
 
-type ApplicationContext = {
+type LookupSource = Parameters<typeof nestmore.getFrom>[0] &
+	Parameters<typeof nestmore.resolveFrom>[0];
+
+type Scope = NonNullable<nestmore.ProviderScope["scope"]>;
+
+type ApplicationContext = LookupSource & {
 	get(token: Key, options?: { readonly strict: boolean }): unknown;
 	close(): Promise<void>;
 };
@@ -48,6 +53,8 @@ type CompatModules = {
 			options: { readonly logger: false; readonly abortOnError: false },
 		): Promise<HttpApplication>;
 	};
+	readonly ModuleRef: abstract new (...args: never) => LookupSource;
+	readonly Scope: { readonly REQUEST: Scope; readonly TRANSIENT: Scope };
 	Controller(path: string): ClassDecorator;
 	Post(path: string): MethodDecorator;
 	readonly ConfigurableModuleBuilder: new () => {
@@ -100,6 +107,9 @@ class Repository {
 // oxlint-disable-next-line typescript/no-extraneous-class
 class AppModule {}
 
+// oxlint-disable-next-line typescript/no-extraneous-class
+class FeatureModule {}
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
 	typeof value === "object" && value !== null;
 
@@ -140,6 +150,11 @@ const PRIMARY_DB = token<Database>()(Symbol("PRIMARY_DB"));
 const MISSING = token<number>()("MISSING");
 const PORT = token<number>()("PORT");
 const REPLICAS = token<number>()("REPLICAS");
+const PENDING = token<Promise<number>>()("PENDING");
+const SESSION = token<{ readonly id: symbol }>()("SESSION");
+
+const session = (scope: Scope) =>
+	provide(SESSION, { scope, useFactory: () => ({ id: Symbol("session") }) });
 
 const keys = (module: object) => new Set(Object.keys(module));
 
@@ -215,6 +230,142 @@ export const defineCompatSuite = (modules: CompatModules) => {
 				db: { url: "db", replicas: undefined },
 				port: 5432,
 			});
+			await context.close();
+		});
+	});
+
+	describe("getFrom and resolveFrom", () => {
+		const { ModuleRef, Scope } = modules;
+		const MODULE_REF = token<LookupSource>()("MODULE_REF");
+
+		const createModuleRef = async (metadata: Omit<RootModule, "module">) => {
+			const context = await createContext({
+				...metadata,
+				providers: [
+					...(metadata.providers ?? []),
+					provide(MODULE_REF, { inject: [ModuleRef], useFactory: (ref) => ref }),
+				],
+			});
+
+			return { context, moduleRef: getFrom(context, MODULE_REF) };
+		};
+
+		it("gets tokens, classes, and config namespaces", async () => {
+			const dbConfig = loadDbConfig("5432");
+			const { context, moduleRef } = await createModuleRef({
+				imports: [
+					ConfigModule.forRoot({ isGlobal: true, ignoreEnvFile: true, load: [dbConfig] }),
+				],
+				providers: [Logger, provide(PORT, { useValue: 1 })],
+			});
+
+			expect(getFrom(moduleRef, PORT).toFixed(1)).toBe("1.0");
+			expect(getFrom(moduleRef, Logger).name).toBe("logger");
+			expect(getFrom(moduleRef, dbConfig, { strict: false }).port).toBe(5432);
+			expect(getFrom(context, dbConfig).port).toBe(5432);
+			await expect(
+				resolveFrom(moduleRef, dbConfig, undefined, { strict: false }),
+			).resolves.toEqual({ host: "localhost", port: 5432 });
+			await context.close();
+		});
+
+		it("keeps the default of strict and the errors of NestJS", async () => {
+			const { context, moduleRef } = await createModuleRef({
+				imports: [{ module: FeatureModule, providers: [provide(PORT, { useValue: 1 })] }],
+			});
+
+			expect(() => getFrom(moduleRef, PORT)).toThrow(/could not find PORT/);
+			expect(getFrom(moduleRef, PORT, { strict: false })).toBe(1);
+			expect(getFrom(context, PORT)).toBe(1);
+			expect(() => getFrom(context, PORT, { strict: true })).toThrow(/could not find PORT/);
+			expect(() => getFrom(moduleRef, MISSING, { each: true })).toThrow(
+				/could not find MISSING/,
+			);
+			await expect(resolveFrom(moduleRef, PORT)).rejects.toThrow(/could not find PORT/);
+			await expect(resolveFrom(context, PORT)).resolves.toBe(1);
+			await context.close();
+		});
+
+		it("returns the values of every module with each", async () => {
+			const { context, moduleRef } = await createModuleRef({
+				imports: [
+					{
+						module: FeatureModule,
+						providers: [provide(PORT, { useValue: 1 }), session(Scope.TRANSIENT)],
+					},
+				],
+				providers: [provide(PORT, { useValue: 2 }), session(Scope.TRANSIENT)],
+			});
+			const ports = getFrom(moduleRef, PORT, { each: true });
+			const sessions = await resolveFrom(moduleRef, SESSION, undefined, { each: true });
+
+			expect(new Set(ports)).toEqual(new Set([1, 2]));
+			expect(new Set(sessions.map(({ id }) => id)).size).toBe(2);
+			await context.close();
+		});
+
+		it("resolves a promise value to its result", async () => {
+			const { context, moduleRef } = await createModuleRef({
+				providers: [provide(PENDING, { useValue: Promise.resolve(5) })],
+			});
+			const values = await resolveFrom(moduleRef, PENDING, undefined, { each: true });
+
+			expect(values.map((value) => value.toFixed(1))).toEqual(["5.0"]);
+			await expect(
+				resolveFrom(moduleRef, PENDING).then((value) => value.toFixed(1)),
+			).resolves.toBe("5.0");
+			await context.close();
+		});
+
+		it("gets a promise value until NestJS injects it", async () => {
+			const pending = provide(PENDING, { useValue: Promise.resolve(5) });
+			const unused = await createModuleRef({ providers: [pending] });
+			const injected = await createModuleRef({
+				providers: [
+					pending,
+					provide(PORT, { inject: [PENDING], useFactory: (value) => value }),
+				],
+			});
+			const fromFactory = await createModuleRef({
+				providers: [provide(PENDING, { useFactory: () => Promise.resolve(5) })],
+			});
+
+			expect(getFrom(unused.moduleRef, PENDING)).toBeInstanceOf(Promise);
+			expect(getFrom(injected.moduleRef, PENDING)).toBe(5);
+			expect(getFrom(fromFactory.moduleRef, PENDING)).toBe(5);
+			for (const { context, moduleRef } of [unused, injected, fromFactory]) {
+				await expect(resolveFrom(moduleRef, PENDING)).resolves.toBe(5);
+				await context.close();
+			}
+		});
+
+		it("resolves request-scoped values per context", async () => {
+			const { context, moduleRef } = await createModuleRef({
+				providers: [session(Scope.REQUEST)],
+			});
+			const contextId = { id: 1 };
+			const first = await resolveFrom(moduleRef, SESSION, contextId);
+
+			expect(() => getFrom(moduleRef, SESSION)).toThrow(/scoped provider/);
+			await expect(resolveFrom(moduleRef, SESSION, contextId)).resolves.toBe(first);
+			await expect(resolveFrom(context, SESSION, contextId)).resolves.toBe(first);
+			await expect(resolveFrom(moduleRef, SESSION, { id: 1 })).resolves.not.toBe(first);
+			await expect(resolveFrom(moduleRef, SESSION)).resolves.not.toBe(first);
+			await context.close();
+		});
+
+		it("rejects with the error of a scoped factory", async () => {
+			const error = new Error("No session");
+			const { context, moduleRef } = await createModuleRef({
+				providers: [
+					provide(SESSION, {
+						scope: Scope.REQUEST,
+						useFactory: () => Promise.reject(error),
+					}),
+				],
+			});
+
+			await expect(resolveFrom(moduleRef, SESSION)).rejects.toBe(error);
 			await context.close();
 		});
 	});
